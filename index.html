@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>몽글링크 (Mongle Link) - 귀여운 URL 단축 & 커스텀 QR</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Jua & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap"
+    rel="stylesheet"
+  />
+  <!-- qr-code-styling Library -->
+  <script src="https://cdn.jsdelivr.net/npm/qr-code-styling@1.6.0-rc.1/lib/qr-code-styling.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FFF9F5',
+            pastelPink: '#FFB5C2',
+            pastelPinkDark: '#FF7D97',
+            lavender: '#D8C2FF',
+            mint: '#B8F2E6',
+            peach: '#FFD6A5',
+            butter: '#FFF1B8',
+            choco: '#4A3F35',
+            chocoLight: '#7D6E61',
+          },
+          fontFamily: {
+            display: ['Jua', 'sans-serif'],
+            body: ['Noto Sans KR', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-cream: #FFF9F5;
+      --text-choco: #4A3F35;
+    }
+
+    body {
+      background-color: var(--bg-cream);
+      color: var(--text-choco);
+      font-family: 'Noto Sans KR', sans-serif;
+      background-image:
+        radial-gradient(circle at 12% 14%, rgba(255, 181, 194, 0.28) 0%, transparent 28%),
+        radial-gradient(circle at 88% 12%, rgba(216, 194, 255, 0.28) 0%, transparent 30%),
+        radial-gradient(circle at 84% 86%, rgba(184, 242, 230, 0.32) 0%, transparent 28%),
+        radial-gradient(circle at 14% 84%, rgba(255, 214, 165, 0.24) 0%, transparent 28%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* 마시멜로 카드 */
+    .marshmallow-card {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border: 2px solid #FFE4E9;
+      box-shadow:
+        0 12px 30px -8px rgba(255, 181, 194, 0.32),
+        0 4px 12px -4px rgba(74, 63, 53, 0.06);
+    }
+
+    /* 말랑말랑 바운스 버튼 */
+    .bouncy-btn {
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .bouncy-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+    }
+    .bouncy-btn:active {
+      transform: translateY(1px) scale(0.97);
+    }
+
+    /* 폴라로이드 카드 */
+    .polaroid-card {
+      transition: all 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow:
+        0 16px 35px -10px rgba(74, 63, 53, 0.16),
+        0 2px 8px rgba(255, 181, 194, 0.28);
+    }
+
+    /* QR 코드 SVG/Canvas 중앙 정렬 및 반응형 */
+    #qrContainer canvas,
+    #qrContainer svg {
+      max-width: 100%;
+      height: auto !important;
+      border-radius: 16px;
+      display: block;
+      margin: 0 auto;
+    }
+
+    /* 컬러 피커 둥글게 */
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: 2px solid #F2E3DB;
+      padding: 0;
+      border-radius: 9999px;
+      cursor: pointer;
+      overflow: hidden;
+      background: transparent;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch {
+      border: none;
+      border-radius: 9999px;
+    }
+
+    /* 둥둥 떠다니는 배경 이모지 */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-14px) rotate(8deg); }
+    }
+    @keyframes floatReverse {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(12px) rotate(-8deg); }
+    }
+    .float-1 { animation: floatSlow 6s ease-in-out infinite; }
+    .float-2 { animation: floatReverse 7.5s ease-in-out infinite; }
+    .float-3 { animation: floatSlow 8.5s ease-in-out infinite 1s; }
+
+    /* 토스트 팝업 */
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translate(-50%, 16px) scale(0.92); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+    .toast-show {
+      animation: toastIn 0.25s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* 리다이렉트 프로그레스 바 */
+    @keyframes shrinkBar {
+      from { width: 100%; }
+      to { width: 0%; }
+    }
+    .progress-shrink {
+      animation: shrinkBar 1s linear forwards;
+    }
+  </style>
+</head>
+<body class="relative flex flex-col justify-between">
+  <!-- 배경 장식 -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0 select-none" aria-hidden="true">
+    <span class="float-1 absolute top-10 left-[5%] text-2xl opacity-55">🌸</span>
+    <span class="float-2 absolute top-20 right-[7%] text-3xl opacity-50">✨</span>
+    <span class="float-3 absolute top-[46%] left-[3%] text-2xl opacity-45">💖</span>
+    <span class="float-1 absolute bottom-28 right-[5%] text-2xl opacity-55">⭐</span>
+    <span class="float-2 absolute bottom-16 left-[8%] text-3xl opacity-45">🎀</span>
+    <span class="float-3 absolute top-[32%] right-[3%] text-xl opacity-45">☁️</span>
+  </div>
+
+  <!-- 해시 라우팅 1초 리다이렉트 오버레이 -->
+  <div
+    id="redirectOverlay"
+    class="hidden fixed inset-0 z-[100] bg-choco/40 backdrop-blur-sm flex items-center justify-center p-4"
+  >
+    <div class="marshmallow-card rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center space-y-4">
+      <div class="text-4xl animate-bounce">🚀</div>
+      <h2 class="font-display text-2xl text-choco">잠시만요! 이동 중이에요</h2>
+      <p class="text-sm text-chocoLight">
+        <span id="redirectAlias" class="font-display text-pastelPinkDark text-base"></span>
+        링크로 슝~ 날아가는 중이에요!
+      </p>
+      <p id="redirectTargetUrl" class="text-xs text-chocoLight bg-[#FFF5F7] px-3 py-2 rounded-xl break-all border border-[#FFE0E6]"></p>
+      <div class="w-full h-2 rounded-full bg-[#FFE4E9] overflow-hidden">
+        <div id="redirectProgress" class="h-full bg-gradient-to-r from-[#FFB5C2] to-[#D8C2FF]"></div>
+      </div>
+      <div class="flex gap-2.5 pt-1">
+        <button
+          id="redirectNowBtn"
+          type="button"
+          class="bouncy-btn flex-1 py-2.5 rounded-full font-display text-base bg-pastelPink text-choco shadow-sm"
+        >
+          바로 이동하기
+        </button>
+        <button
+          id="redirectCancelBtn"
+          type="button"
+          class="bouncy-btn flex-1 py-2.5 rounded-full font-display text-base bg-white border-2 border-[#EEDCD4] text-chocoLight"
+        >
+          취소
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 컨테이너 -->
+  <main class="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-8 pb-12 flex-grow">
+    <!-- 헤더 -->
+    <header class="text-center mb-7">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/85 border-2 border-[#FFE0E6] shadow-sm text-xs sm:text-sm text-chocoLight mb-3">
+        <span>🐾</span>
+        <span>나만의 커스텀 주소 & 폴라로이드 QR 공방</span>
+        <span>✨</span>
+      </div>
+      <h1 class="font-display text-4xl sm:text-5xl text-choco tracking-tight flex items-center justify-center gap-2">
+        <span>몽글링크</span>
+        <span class="text-pastelPinkDark text-3xl sm:text-4xl">♡</span>
+      </h1>
+      <p class="mt-2 text-sm sm:text-base text-chocoLight">
+        원하는 별칭으로 주소를 쪼꼬미하게 바꾸고, 세상에서 제일 귀여운 QR 카드를 꾸며보세요!
+      </p>
+    </header>
+
+    <!-- 탭 네비게이션 -->
+    <div class="flex justify-center mb-7">
+      <div class="inline-flex p-1.5 rounded-full bg-white/90 border-2 border-[#FFE4E9] shadow-sm gap-1.5">
+        <button
+          id="tabShortBtn"
+          type="button"
+          onclick="switchTab('short')"
+          class="bouncy-btn px-5 sm:px-7 py-2.5 rounded-full font-display text-sm sm:text-base flex items-center gap-1.5 bg-lavender text-choco shadow-sm"
+        >
+          <span>🔗</span>
+          <span>귀여운 URL 단축</span>
+        </button>
+        <button
+          id="tabQrBtn"
+          type="button"
+          onclick="switchTab('qr')"
+          class="bouncy-btn px-5 sm:px-7 py-2.5 rounded-full font-display text-sm sm:text-base flex items-center gap-1.5 text-chocoLight hover:bg-[#FFF0F3]"
+        >
+          <span>🎨</span>
+          <span>커스텀 QR 꾸미기</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- =====================================
+         TAB 1: 귀여운 URL 단축
+    ====================================== -->
+    <section id="panelShort" class="space-y-6">
+      <div class="marshmallow-card rounded-3xl p-5 sm:p-7 max-w-2xl mx-auto">
+        <div class="flex items-start gap-2.5 p-3.5 rounded-2xl bg-[#FFF5F7] border border-[#FFE0E6] text-xs sm:text-sm text-chocoLight mb-5">
+          <span class="text-lg leading-none">💡</span>
+          <p class="leading-relaxed">
+            별도 서버 없이 브라우저 <code>localStorage</code>와 해시(<code>#별칭</code>) 라우팅으로 동작해요. 만든 단축 링크를 열면 귀여운 1초 이동 화면이 나타나요!
+          </p>
+        </div>
+
+        <form id="shortenForm" class="space-y-4">
+          <input type="hidden" id="editingId" value="" />
+
+          <!-- 원본 URL 입력 -->
+          <div>
+            <label for="longUrlInput" class="block font-display text-base mb-1.5 flex items-center gap-1.5">
+              <span>🌐</span> 원본 주소 (줄이고 싶은 URL)
+            </label>
+            <input
+              id="longUrlInput"
+              type="text"
+              required
+              placeholder="예: example.com 또는 https://..."
+              class="w-full px-4 py-3 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB] focus:border-lavender focus:outline-none text-sm sm:text-base transition"
+            />
+          </div>
+
+          <!-- 커스텀 별칭 입력 -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="aliasInput" class="font-display text-base flex items-center gap-1.5">
+                <span>🎀</span> 커스텀 주소 별칭
+              </label>
+              <button
+                type="button"
+                id="randomAliasBtn"
+                class="bouncy-btn px-3 py-1 rounded-full text-xs bg-[#FFF0F3] border border-[#FFD1DC] text-pastelPinkDark font-bold flex items-center gap-1"
+              >
+                <span>🎲</span> 랜덤 귀여운 이름
+              </button>
+            </div>
+            <div class="flex items-center rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB] focus-within:border-lavender overflow-hidden transition">
+              <span class="pl-4 pr-2 py-3 text-xs sm:text-sm text-chocoLight bg-[#F7ECE6] font-display select-none whitespace-nowrap">
+                #
+              </span>
+              <input
+                id="aliasInput"
+                type="text"
+                maxlength="32"
+                required
+                placeholder="한글, 영문, 숫자, 하이픈(-)"
+                class="w-full px-3 py-3 bg-transparent focus:outline-none text-sm sm:text-base"
+              />
+            </div>
+            <!-- 실시간 단축 주소 프리뷰 -->
+            <div class="mt-2 px-3.5 py-2 rounded-xl bg-[#F8F4FF] border border-[#E6D9FF] text-xs text-chocoLight flex items-center gap-1.5 overflow-x-auto">
+              <span class="shrink-0 font-bold text-[#7B5CB8]">미리보기:</span>
+              <span id="aliasPreview" class="font-mono text-choco whitespace-nowrap"></span>
+            </div>
+            <p id="aliasWarning" class="hidden mt-1.5 text-xs text-[#E85D75] font-medium">
+              ⚠️ 이미 사용 중인 별칭이에요! 다른 귀여운 이름을 입력해 주세요.
+            </p>
+          </div>
+
+          <div class="flex gap-2.5 pt-1">
+            <button
+              id="submitShortBtn"
+              type="submit"
+              class="bouncy-btn flex-1 py-3.5 px-6 rounded-full font-display text-base sm:text-lg bg-gradient-to-r from-[#D8C2FF] to-[#FFB5C2] text-choco shadow-md border-2 border-white flex items-center justify-center gap-2"
+            >
+              <span>🪄</span>
+              <span id="submitShortBtnText">쪼꼬미 링크 만들기</span>
+            </button>
+            <button
+              id="cancelEditBtn"
+              type="button"
+              onclick="resetShortForm()"
+              class="hidden bouncy-btn py-3.5 px-5 rounded-full font-display text-base bg-white border-2 border-[#EEDCD4] text-chocoLight"
+            >
+              취소
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 저장된 링크 히스토리 -->
+      <div class="marshmallow-card rounded-3xl p-5 sm:p-6 max-w-2xl mx-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-display text-lg flex items-center gap-1.5">
+            <span>📜</span> 저장된 몽글 링크
+            <span id="historyCount" class="text-xs px-2.5 py-0.5 rounded-full bg-[#FFF0F3] text-pastelPinkDark font-body font-bold">0개</span>
+          </h2>
+          <button
+            id="clearHistoryBtn"
+            type="button"
+            onclick="clearAllHistory()"
+            class="hidden text-xs text-chocoLight hover:text-pastelPinkDark transition underline underline-offset-2"
+          >
+            전체 비우기
+          </button>
+        </div>
+        <div id="historyList" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- =====================================
+         TAB 2: 커스텀 QR 꾸미기
+    ====================================== -->
+    <section id="panelQr" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- 왼쪽: 커스터마이징 옵션 패널 -->
+      <div class="lg:col-span-7 marshmallow-card rounded-3xl p-5 sm:p-6 space-y-6">
+        <!-- URL/텍스트 입력 + 단축기 연동 -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="qrDataInput" class="font-display text-base flex items-center gap-1.5">
+              <span>💌</span> QR에 담을 주소 또는 메시지
+            </label>
+            <button
+              type="button"
+              id="syncFromShortenerBtn"
+              class="bouncy-btn px-3 py-1 rounded-full text-xs bg-[#F8F4FF] border border-[#DFD1FF] text-[#6B4EA8] font-bold flex items-center gap-1"
+            >
+              <span>🔄</span> 최근 단축 링크 불러오기
+            </button>
+          </div>
+          <input
+            id="qrDataInput"
+            type="text"
+            value="https://example.com"
+            placeholder="주소나 전하고 싶은 말을 적어주세요!"
+            class="w-full px-4 py-3 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB] focus:border-pastelPink focus:outline-none text-sm sm:text-base transition"
+          />
+        </div>
+
+        <!-- 1-Click 귀여운 테마 프리셋 -->
+        <div>
+          <p class="font-display text-base mb-2 flex items-center gap-1.5">
+            <span>🍰</span> 1-Click 귀여운 테마 프리셋
+          </p>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="themeButtons">
+            <button type="button" data-theme="strawberry" class="theme-btn bouncy-btn px-3 py-2 rounded-2xl text-xs sm:text-sm border-2 border-pastelPink bg-[#FFF5F7] flex items-center justify-center gap-1.5 font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#E85D75"></span> 딸기우유
+            </button>
+            <button type="button" data-theme="mint" class="theme-btn bouncy-btn px-3 py-2 rounded-2xl text-xs sm:text-sm border-2 border-[#E5DDD7] bg-[#F2FCF9] flex items-center justify-center gap-1.5 font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#3D8B7D"></span> 민트초코
+            </button>
+            <button type="button" data-theme="lavender" class="theme-btn bouncy-btn px-3 py-2 rounded-2xl text-xs sm:text-sm border-2 border-[#E5DDD7] bg-[#F8F4FF] flex items-center justify-center gap-1.5 font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#7B5CB8"></span> 라벤더
+            </button>
+            <button type="button" data-theme="peach" class="theme-btn bouncy-btn px-3 py-2 rounded-2xl text-xs sm:text-sm border-2 border-[#E5DDD7] bg-[#FFF8F0] flex items-center justify-center gap-1.5 font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#E07A47"></span> 복숭아
+            </button>
+            <button type="button" data-theme="butter" class="theme-btn bouncy-btn px-3 py-2 rounded-2xl text-xs sm:text-sm border-2 border-[#E5DDD7] bg-[#FFFDF0] flex items-center justify-center gap-1.5 font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#C9922B"></span> 버터크림
+            </button>
+            <button type="button" data-theme="choco" class="theme-btn bouncy-btn px-3 py-2 rounded-2xl text-xs sm:text-sm border-2 border-[#E5DDD7] bg-[#FAF5F0] flex items-center justify-center gap-1.5 font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#5C4033"></span> 초코라떼
+            </button>
+          </div>
+        </div>
+
+        <!-- 색상 커스터마이징 -->
+        <div class="space-y-3">
+          <p class="font-display text-base flex items-center gap-1.5">
+            <span>🎨</span> 색상 꾸미기
+          </p>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB]">
+              <label for="qrDotColor" class="text-xs sm:text-sm text-chocoLight">도트 색</label>
+              <input id="qrDotColor" type="color" value="#E85D75" class="w-8 h-8" />
+            </div>
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB]">
+              <label for="qrEyeColor" class="text-xs sm:text-sm text-chocoLight">모서리 눈</label>
+              <input id="qrEyeColor" type="color" value="#D94565" class="w-8 h-8" />
+            </div>
+            <div class="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB]">
+              <label for="qrBgColor" class="text-xs sm:text-sm text-chocoLight">배경 색</label>
+              <input id="qrBgColor" type="color" value="#FFF5F7" class="w-8 h-8" />
+            </div>
+          </div>
+
+          <!-- 그라데이션 옵션 -->
+          <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB]">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-choco">
+              <input id="qrUseGradient" type="checkbox" class="w-4 h-4 accent-[#FF92A5] rounded" />
+              <span>도트 그라데이션 사용하기</span>
+            </label>
+            <div id="gradientColorWrap" class="hidden flex items-center gap-2">
+              <span class="text-xs text-chocoLight">두 번째 색</span>
+              <input id="qrGradientColor" type="color" value="#B07CFF" class="w-8 h-8" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 모양 커스터마이징 -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="dotStyleSelect" class="block text-xs font-bold text-chocoLight mb-1.5">🫧 도트 모양</label>
+            <select id="dotStyleSelect" class="w-full px-3 py-2.5 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB] text-sm focus:border-pastelPink focus:outline-none">
+              <option value="dots">둥근 도트</option>
+              <option value="rounded">둥근 사각형</option>
+              <option value="square">기본 사각형</option>
+              <option value="classy-rounded">클래식</option>
+            </select>
+          </div>
+          <div>
+            <label for="cornerSquareSelect" class="block text-xs font-bold text-chocoLight mb-1.5">👀 모서리 눈 테두리</label>
+            <select id="cornerSquareSelect" class="w-full px-3 py-2.5 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB] text-sm focus:border-pastelPink focus:outline-none">
+              <option value="extra-rounded">둥글게</option>
+              <option value="dot">도트</option>
+              <option value="square">사각</option>
+            </select>
+          </div>
+          <div>
+            <label for="cornerDotSelect" class="block text-xs font-bold text-chocoLight mb-1.5">✨ 모서리 눈 알맹이</label>
+            <select id="cornerDotSelect" class="w-full px-3 py-2.5 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB] text-sm focus:border-pastelPink focus:outline-none">
+              <option value="dot">동그라미</option>
+              <option value="square">사각</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 중앙 스티커 / 이미지 업로드 -->
+        <div class="space-y-3">
+          <p class="font-display text-base flex items-center gap-1.5">
+            <span>🧸</span> 중앙 스티커 또는 내 사진/로고
+          </p>
+          <div class="flex flex-wrap gap-2" id="emojiButtons">
+            <button type="button" data-emoji="" class="emoji-btn bouncy-btn px-3 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xs sm:text-sm">없음</button>
+            <button type="button" data-emoji="🍓" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-pastelPink bg-[#FFF5F7] text-xl">🍓</button>
+            <button type="button" data-emoji="🧸" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">🧸</button>
+            <button type="button" data-emoji="🎀" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">🎀</button>
+            <button type="button" data-emoji="💖" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">💖</button>
+            <button type="button" data-emoji="🐱" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">🐱</button>
+            <button type="button" data-emoji="🐰" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">🐰</button>
+            <button type="button" data-emoji="🍀" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">🍀</button>
+            <button type="button" data-emoji="⭐" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">⭐</button>
+            <button type="button" data-emoji="☕" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">☕</button>
+            <button type="button" data-emoji="🧁" class="emoji-btn bouncy-btn w-10 h-10 rounded-full border-2 border-[#E5DDD7] bg-white text-xl">🧁</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1">
+            <label
+              for="customLogoInput"
+              class="bouncy-btn cursor-pointer px-4 py-2 rounded-full bg-[#FFF0F3] border-2 border-[#FFD1DC] text-xs sm:text-sm text-choco font-bold inline-flex items-center gap-1.5"
+            >
+              <span>🖼️</span> 내 사진 / 로고 올리기
+            </label>
+            <input id="customLogoInput" type="file" accept="image/*" class="hidden" />
+            <button
+              id="clearLogoBtn"
+              type="button"
+              class="hidden bouncy-btn px-3 py-2 rounded-full bg-white border-2 border-[#E5DDD7] text-xs text-chocoLight hover:text-pastelPinkDark"
+            >
+              업로드 이미지 지우기
+            </button>
+            <span id="uploadedFileName" class="text-xs text-chocoLight truncate max-w-[180px]"></span>
+          </div>
+        </div>
+
+        <!-- 폴라로이드 프레임 & 캡션 -->
+        <div class="space-y-3 pt-1 border-t border-[#FFE9EE]">
+          <div class="flex items-center justify-between">
+            <label class="inline-flex items-center gap-2 cursor-pointer font-display text-base">
+              <input id="polaroidToggle" type="checkbox" checked class="w-4 h-4 accent-[#FF92A5] rounded" />
+              <span>📸 폴라로이드 프레임 씌우기</span>
+            </label>
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-chocoLight">프레임 색</span>
+              <input id="frameColorInput" type="color" value="#FFFFFF" class="w-7 h-7" />
+            </div>
+          </div>
+          <input
+            id="captionInput"
+            type="text"
+            maxlength="28"
+            value="스캔해줘! 💖"
+            placeholder="아래에 적을 한 마디를 입력해 주세요"
+            class="w-full px-4 py-2.5 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB] focus:border-pastelPink focus:outline-none text-sm transition"
+          />
+        </div>
+      </div>
+
+      <!-- 오른쪽: 실시간 미리보기 & 다운로드 -->
+      <div class="lg:col-span-5 flex flex-col items-center lg:sticky lg:top-6">
+        <div
+          id="polaroidWrapper"
+          class="polaroid-card relative w-full max-w-[340px] rounded-3xl p-5 flex flex-col items-center border-2 border-[#F7E8E1]"
+          style="background-color: #FFFFFF;"
+        >
+          <!-- 상단 마스킹 테이프 -->
+          <div
+            id="polaroidTape"
+            class="absolute -top-3 left-1/2 -translate-x-1/2 w-24 h-6 rounded-sm opacity-75 shadow-sm"
+            style="background: linear-gradient(90deg, #FFD6E0, #FFE9EC, #D8C2FF);"
+          ></div>
+
+          <!-- qr-code-styling 렌더링 컨테이너 -->
+          <div id="qrContainer" class="w-full flex items-center justify-center"></div>
+
+          <!-- 하단 캡션 -->
+          <p id="polaroidCaptionPreview" class="font-display text-xl text-choco mt-3 text-center break-all">
+            스캔해줘! 💖
+          </p>
+        </div>
+
+        <button
+          id="downloadQrBtn"
+          type="button"
+          class="bouncy-btn mt-5 w-full max-w-[340px] py-3.5 px-6 rounded-full font-display text-lg bg-gradient-to-r from-[#FFB5C2] via-[#FFC6D0] to-[#D8C2FF] text-choco shadow-md border-2 border-white flex items-center justify-center gap-2"
+        >
+          <span>📥</span>
+          <span>PNG 이미지로 저장하기</span>
+        </button>
+        <p class="mt-2 text-xs text-chocoLight text-center">
+          현재 보이는 프레임, 색상, 스티커 그대로 고화질 PNG로 저장돼요!
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- 푸터 -->
+  <footer class="relative z-10 text-center py-6 px-4 text-xs sm:text-sm text-chocoLight">
+    <p>모든 링크와 설정은 브라우저에 안전하게 저장돼요 • GitHub Pages 배포 친화형</p>
+    <p class="mt-1 opacity-75">Made with 💖 by 몽글링크 (Mongle Link)</p>
+  </footer>
+
+  <!-- 토스트 알림 -->
+  <div
+    id="toast"
+    class="hidden fixed bottom-7 left-1/2 -translate-x-1/2 z-[120] px-5 py-2.5 rounded-full bg-choco text-white text-sm font-medium shadow-lg whitespace-nowrap"
+  >
+    <span id="toastText">완료! ✨</span>
+  </div>
+
+  <script>
+    // =====================================
+    // 상수 및 상태
+    // =====================================
+    const STORAGE_KEY = 'mongle_link_items_v2';
+    const CUTE_WORDS = [
+      'strawberry', 'mint-choco', 'bunny', 'peach', 'pudding',
+      'macaron', 'cloud', 'kitty', 'honey', 'berry',
+      'cotton', 'cherry', 'butter', 'lavender', 'marshmallow',
+    ];
+
+    const QR_THEMES = {
+      strawberry: { dot: '#E85D75', eye: '#D94565', bg: '#FFF5F7', grad: '#B07CFF', accent: '#FFB5C2' },
+      mint:       { dot: '#3D8B7D', eye: '#2C6E63', bg: '#F2FCF9', grad: '#56B4D3', accent: '#B8F2E6' },
+      lavender:   { dot: '#7B5CB8', eye: '#5E3F99', bg: '#F8F4FF', grad: '#FF8FAB', accent: '#D8C2FF' },
+      peach:      { dot: '#E07A47', eye: '#C85A28', bg: '#FFF8F0', grad: '#F6BD60', accent: '#FFD6A5' },
+      butter:     { dot: '#C9922B', eye: '#A67214', bg: '#FFFDF0', grad: '#F28482', accent: '#FFF1B8' },
+      choco:      { dot: '#5C4033', eye: '#3E2723', bg: '#FAF5F0', grad: '#A47551', accent: '#D9C5B2' },
+    };
+
+    const qrState = {
+      emoji: '🍓',
+      customImageDataUrl: null,
+      accentColor: '#FFB5C2',
+    };
+
+    let qrCodeInstance = null;
+    let toastTimer = null;
+    let redirectTimer = null;
+
+    // =====================================
+    // 유틸리티
+    // =====================================
+    function getBaseUrl() {
+      return `${window.location.origin}${window.location.pathname}`;
+    }
+
+    function buildShortUrl(alias) {
+      return `${getBaseUrl()}#${encodeURIComponent(alias)}`;
+    }
+
+    function normalizeUrl(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return `https://${trimmed}`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('hidden', 'toast-show');
+      void toast.offsetWidth;
+      toast.classList.add('toast-show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2200);
+    }
+
+    function copyToClipboard(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('링크가 복사됐어요! 📋✨');
+      } catch (e) {
+        showToast('복사에 실패했어요 🥺');
+      }
+    }
+
+    function sanitizeAlias(input) {
+      return input.trim().replace(/\s+/g, '-').replace(/[^가-힣a-zA-Z0-9_-]/g, '');
+    }
+
+    // =====================================
+    // 탭 전환
+    // =====================================
+    function switchTab(tab) {
+      const panelShort = document.getElementById('panelShort');
+      const panelQr = document.getElementById('panelQr');
+      const tabShortBtn = document.getElementById('tabShortBtn');
+      const tabQrBtn = document.getElementById('tabQrBtn');
+
+      if (tab === 'short') {
+        panelShort.classList.remove('hidden');
+        panelQr.classList.add('hidden');
+        tabShortBtn.className = 'bouncy-btn px-5 sm:px-7 py-2.5 rounded-full font-display text-sm sm:text-base flex items-center gap-1.5 bg-lavender text-choco shadow-sm';
+        tabQrBtn.className = 'bouncy-btn px-5 sm:px-7 py-2.5 rounded-full font-display text-sm sm:text-base flex items-center gap-1.5 text-chocoLight hover:bg-[#FFF0F3]';
+      } else {
+        panelShort.classList.add('hidden');
+        panelQr.classList.remove('hidden');
+        tabQrBtn.className = 'bouncy-btn px-5 sm:px-7 py-2.5 rounded-full font-display text-sm sm:text-base flex items-center gap-1.5 bg-pastelPink text-choco shadow-sm';
+        tabShortBtn.className = 'bouncy-btn px-5 sm:px-7 py-2.5 rounded-full font-display text-sm sm:text-base flex items-center gap-1.5 text-chocoLight hover:bg-[#FFF0F3]';
+        updateQrCode();
+      }
+    }
+
+    // =====================================
+    // localStorage 관리
+    // =====================================
+    function loadItems() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveItems(items) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    // =====================================
+    // URL 단축 & 커스텀 별칭 로직
+    // =====================================
+    function updateAliasPreview() {
+      const aliasRaw = document.getElementById('aliasInput').value;
+      const cleaned = sanitizeAlias(aliasRaw);
+      const previewEl = document.getElementById('aliasPreview');
+      previewEl.textContent = cleaned ? `${getBaseUrl()}#${cleaned}` : `${getBaseUrl()}#원하는별칭`;
+
+      // 중복 체크
+      const editingId = document.getElementById('editingId').value;
+      const items = loadItems();
+      const dup = cleaned && items.some((it) => it.alias === cleaned && it.id !== editingId);
+      const warning = document.getElementById('aliasWarning');
+      if (dup) {
+        warning.classList.remove('hidden');
+      } else {
+        warning.classList.add('hidden');
+      }
+    }
+
+    function generateCuteAlias() {
+      const word = CUTE_WORDS[Math.floor(Math.random() * CUTE_WORDS.length)];
+      const num = Math.floor(Math.random() * 99) + 1;
+      document.getElementById('aliasInput').value = `${word}-${num}`;
+      updateAliasPreview();
+    }
+
+    function resetShortForm() {
+      document.getElementById('editingId').value = '';
+      document.getElementById('longUrlInput').value = '';
+      document.getElementById('aliasInput').value = '';
+      document.getElementById('submitShortBtnText').textContent = '쪼꼬미 링크 만들기';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      document.getElementById('aliasWarning').classList.add('hidden');
+      updateAliasPreview();
+    }
+
+    function editItem(id) {
+      const item = loadItems().find((it) => it.id === id);
+      if (!item) return;
+      document.getElementById('editingId').value = item.id;
+      document.getElementById('longUrlInput').value = item.originalUrl;
+      document.getElementById('aliasInput').value = item.alias;
+      document.getElementById('submitShortBtnText').textContent = '수정 저장하기';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      updateAliasPreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteItem(id) {
+      const filtered = loadItems().filter((it) => it.id !== id);
+      saveItems(filtered);
+      renderHistory();
+      showToast('링크를 삭제했어요 🫧');
+    }
+
+    function clearAllHistory() {
+      saveItems([]);
+      renderHistory();
+      showToast('모든 링크 기록을 비웠어요 ✨');
+    }
+
+    function sendShortToQr(url) {
+      document.getElementById('qrDataInput').value = url;
+      switchTab('qr');
+      showToast('QR 탭으로 불러왔어요! 🎨');
+    }
+
+    function renderHistory() {
+      const items = loadItems();
+      const listEl = document.getElementById('historyList');
+      const countEl = document.getElementById('historyCount');
+      const clearBtn = document.getElementById('clearHistoryBtn');
+
+      countEl.textContent = `${items.length}개`;
+      clearBtn.classList.toggle('hidden', items.length === 0);
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-8 px-4 rounded-2xl bg-[#FFF9F5] border-2 border-dashed border-[#F2E2DB] text-chocoLight text-sm">
+            <p class="text-2xl mb-1.5">🐾</p>
+            <p>아직 저장된 몽글 링크가 없어요.</p>
+            <p class="text-xs mt-1 opacity-75">원하는 별칭을 입력해서 첫 링크를 만들어 보세요!</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = '';
+      items.forEach((item) => {
+        const shortUrl = buildShortUrl(item.alias);
+        const card = document.createElement('div');
+        card.className = 'p-4 rounded-2xl bg-[#FFF9F5] border-2 border-[#F2E2DB] flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0';
+
+        const aliasLine = document.createElement('div');
+        aliasLine.className = 'flex items-center gap-2 flex-wrap';
+        const badge = document.createElement('span');
+        badge.className = 'font-display text-base text-pastelPinkDark';
+        badge.textContent = `#${item.alias}`;
+        aliasLine.appendChild(badge);
+
+        const orig = document.createElement('p');
+        orig.className = 'text-xs text-chocoLight truncate mt-0.5';
+        orig.textContent = item.originalUrl;
+
+        info.appendChild(aliasLine);
+        info.appendChild(orig);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex flex-wrap items-center gap-1.5 shrink-0';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'bouncy-btn px-3 py-1.5 rounded-full text-xs bg-pastelPink/70 hover:bg-pastelPink text-choco font-bold';
+        copyBtn.textContent = '복사';
+        copyBtn.onclick = () => copyToClipboard(shortUrl);
+
+        const qrBtn = document.createElement('button');
+        qrBtn.type = 'button';
+        qrBtn.className = 'bouncy-btn px-3 py-1.5 rounded-full text-xs bg-mint/80 hover:bg-mint text-choco font-bold';
+        qrBtn.textContent = 'QR로 만들기';
+        qrBtn.onclick = () => sendShortToQr(shortUrl);
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'bouncy-btn px-2.5 py-1.5 rounded-full text-xs bg-white border border-[#EEDCD4] text-chocoLight hover:text-choco';
+        editBtn.textContent = '수정';
+        editBtn.onclick = () => editItem(item.id);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'bouncy-btn px-2.5 py-1.5 rounded-full text-xs bg-white border border-[#EEDCD4] text-chocoLight hover:text-pastelPinkDark';
+        delBtn.textContent = '삭제';
+        delBtn.onclick = () => deleteItem(item.id);
+
+        actions.append(copyBtn, qrBtn, editBtn, delBtn);
+        card.append(info, actions);
+        listEl.appendChild(card);
+      });
+    }
+
+    // =====================================
+    // 해시 라우팅 1초 리다이렉트 핸들러
+    // =====================================
+    function checkHashRedirect() {
+      const rawHash = window.location.hash;
+      if (!rawHash || rawHash === '#') return;
+      const alias = decodeURIComponent(rawHash.slice(1));
+      const matched = loadItems().find((it) => it.alias === alias);
+      if (!matched) return;
+
+      const overlay = document.getElementById('redirectOverlay');
+      document.getElementById('redirectAlias').textContent = `#${matched.alias}`;
+      document.getElementById('redirectTargetUrl').textContent = matched.originalUrl;
+
+      const progress = document.getElementById('redirectProgress');
+      progress.classList.remove('progress-shrink');
+      void progress.offsetWidth;
+      progress.classList.add('progress-shrink');
+
+      overlay.classList.remove('hidden');
+
+      const goNow = () => {
+        if (redirectTimer) clearTimeout(redirectTimer);
+        window.location.href = matched.originalUrl;
+      };
+
+      document.getElementById('redirectNowBtn').onclick = goNow;
+      document.getElementById('redirectCancelBtn').onclick = () => {
+        if (redirectTimer) clearTimeout(redirectTimer);
+        overlay.classList.add('hidden');
+        history.replaceState(null, '', getBaseUrl());
+      };
+
+      if (redirectTimer) clearTimeout(redirectTimer);
+      redirectTimer = setTimeout(goNow, 1000);
+    }
+
+    // =====================================
+    // 이모지 -> 캔버스 Data URL 변환
+    // =====================================
+    function emojiToDataUrl(emoji, accentColor) {
+      if (!emoji) return undefined;
+      const c = document.createElement('canvas');
+      c.width = 180;
+      c.height = 180;
+      const ctx = c.getContext('2d');
+
+      // 흰색 둥근 스티커 배경
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(90, 90, 82, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 파스텔 테두리
+      ctx.strokeStyle = accentColor || '#FFB5C2';
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.arc(90, 90, 74, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // 이모지
+      ctx.font = '96px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(emoji, 90, 96);
+
+      return c.toDataURL('image/png');
+    }
+
+    // =====================================
+    // qr-code-styling 업데이트
+    // =====================================
+    function getQrImageSource() {
+      if (qrState.customImageDataUrl) return qrState.customImageDataUrl;
+      if (qrState.emoji) return emojiToDataUrl(qrState.emoji, qrState.accentColor);
+      return undefined;
+    }
+
+    function updateQrCode() {
+      const data = document.getElementById('qrDataInput').value.trim() || 'https://example.com';
+      const dotColor = document.getElementById('qrDotColor').value;
+      const eyeColor = document.getElementById('qrEyeColor').value;
+      const bgColor = document.getElementById('qrBgColor').value;
+      const useGradient = document.getElementById('qrUseGradient').checked;
+      const gradColor = document.getElementById('qrGradientColor').value;
+      const dotStyle = document.getElementById('dotStyleSelect').value;
+      const cornerSquare = document.getElementById('cornerSquareSelect').value;
+      const cornerDot = document.getElementById('cornerDotSelect').value;
+
+      const dotsOptions = { type: dotStyle };
+      if (useGradient) {
+        dotsOptions.gradient = {
+          type: 'linear',
+          rotation: 45 * (Math.PI / 180),
+          colorStops: [
+            { offset: 0, color: dotColor },
+            { offset: 1, color: gradColor },
+          ],
+        };
+      } else {
+        dotsOptions.color = dotColor;
+      }
+
+      const options = {
+        width: 280,
+        height: 280,
+        type: 'canvas',
+        data,
+        margin: 10,
+        qrOptions: { errorCorrectionLevel: 'H' },
+        dotsOptions,
+        cornersSquareOptions: { type: cornerSquare, color: eyeColor },
+        cornersDotOptions: { type: cornerDot, color: eyeColor },
+        backgroundOptions: { color: bgColor },
+        image: getQrImageSource(),
+        imageOptions: {
+          crossOrigin: 'anonymous',
+          margin: 4,
+          imageSize: 0.36,
+          hideBackgroundDots: true,
+        },
+      };
+
+      const container = document.getElementById('qrContainer');
+      if (!qrCodeInstance) {
+        qrCodeInstance = new QRCodeStyling(options);
+        container.innerHTML = '';
+        qrCodeInstance.append(container);
+      } else {
+        qrCodeInstance.update(options);
+      }
+
+      // 폴라로이드 프리뷰 업데이트
+      const polaroidOn = document.getElementById('polaroidToggle').checked;
+      const frameColor = document.getElementById('frameColorInput').value;
+      const caption = document.getElementById('captionInput').value.trim();
+      const wrapper = document.getElementById('polaroidWrapper');
+      const tape = document.getElementById('polaroidTape');
+      const capEl = document.getElementById('polaroidCaptionPreview');
+
+      if (polaroidOn) {
+        wrapper.style.backgroundColor = frameColor;
+        wrapper.classList.add('p-5', 'border-2');
+        wrapper.classList.remove('p-0', 'border-0', 'shadow-none');
+        tape.classList.remove('hidden');
+        capEl.textContent = caption;
+        capEl.classList.toggle('hidden', !caption);
+      } else {
+        wrapper.style.backgroundColor = 'transparent';
+        wrapper.classList.remove('p-5', 'border-2');
+        wrapper.classList.add('p-0', 'border-0', 'shadow-none');
+        tape.classList.add('hidden');
+        capEl.classList.add('hidden');
+      }
+    }
+
+    // 둥근 사각형 그리기
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.arcTo(x + w, y, x + w, y + h, radius);
+      ctx.arcTo(x + w, y + h, x, y + h, radius);
+      ctx.arcTo(x, y + h, x, y, radius);
+      ctx.arcTo(x, y, x + w, y, radius);
+      ctx.closePath();
+    }
+
+    // PNG 다운로드 (폴라로이드 프레임 + 캡션 포함)
+    function downloadQrPng() {
+      const qrCanvas = document.querySelector('#qrContainer canvas');
+      if (!qrCanvas) {
+        showToast('QR 코드를 먼저 생성해 주세요! 🥺');
+        return;
+      }
+
+      const polaroidOn = document.getElementById('polaroidToggle').checked;
+      const frameColor = document.getElementById('frameColorInput').value;
+      const caption = document.getElementById('captionInput').value.trim();
+
+      const out = document.createElement('canvas');
+      const ctx = out.getContext('2d');
+
+      if (polaroidOn) {
+        const scale = 2;
+        const qrSize = 560;
+        const pad = 48;
+        const captionH = caption ? 104 : 48;
+        out.width = qrSize + pad * 2;
+        out.height = qrSize + pad + captionH;
+
+        ctx.fillStyle = frameColor;
+        drawRoundRect(ctx, 0, 0, out.width, out.height, 44);
+        ctx.fill();
+
+        // QR 그리기 (둥글게 클리핑)
+        ctx.save();
+        drawRoundRect(ctx, pad, pad, qrSize, qrSize, 28);
+        ctx.clip();
+        ctx.drawImage(qrCanvas, pad, pad, qrSize, qrSize);
+        ctx.restore();
+
+        if (caption) {
+          ctx.fillStyle = '#4A3F35';
+          ctx.font = `bold ${22 * scale}px "Jua", "Noto Sans KR", sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(caption, out.width / 2, pad + qrSize + captionH / 2);
+        }
+      } else {
+        out.width = 600;
+        out.height = 600;
+        ctx.drawImage(qrCanvas, 0, 0, 600, 600);
+      }
+
+      const link = document.createElement('a');
+      link.download = `mongle-qr-${Date.now()}.png`;
+      link.href = out.toDataURL('image/png');
+      link.click();
+      showToast('귀여운 QR 이미지가 저장됐어요! 📥✨');
+    }
+
+    // =====================================
+    // 이벤트 바인딩
+    // =====================================
+    document.addEventListener('DOMContentLoaded', () => {
+      // 초기 프리뷰 & 히스토리
+      updateAliasPreview();
+      renderHistory();
+      checkHashRedirect();
+      window.addEventListener('hashchange', checkHashRedirect);
+
+      // URL 단축기 이벤트
+      document.getElementById('aliasInput').addEventListener('input', updateAliasPreview);
+      document.getElementById('randomAliasBtn').addEventListener('click', generateCuteAlias);
+
+      document.getElementById('shortenForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const rawUrl = document.getElementById('longUrlInput').value;
+        const normalizedUrl = normalizeUrl(rawUrl);
+        const alias = sanitizeAlias(document.getElementById('aliasInput').value);
+        const editingId = document.getElementById('editingId').value;
+
+        if (!normalizedUrl || !alias) {
+          showToast('주소와 별칭을 모두 입력해 주세요!');
+          return;
+        }
+
+        const items = loadItems();
+        if (items.some((it) => it.alias === alias && it.id !== editingId)) {
+          document.getElementById('aliasWarning').classList.remove('hidden');
+          showToast('이미 사용 중인 별칭이에요! 🥺');
+          return;
+        }
+
+        if (editingId) {
+          const idx = items.findIndex((it) => it.id === editingId);
+          if (idx !== -1) {
+            items[idx] = { ...items[idx], alias, originalUrl: normalizedUrl };
+          }
+          saveItems(items);
+          showToast('링크가 수정됐어요! 🎀');
+        } else {
+          items.unshift({
+            id: Date.now().toString(),
+            alias,
+            originalUrl: normalizedUrl,
+            createdAt: new Date().toISOString(),
+          });
+          saveItems(items);
+          showToast('쪼꼬미 링크가 완성됐어요! 🪄✨');
+        }
+
+        resetShortForm();
+        renderHistory();
+      });
+
+      // QR 단축기 연동
+      document.getElementById('syncFromShortenerBtn').addEventListener('click', () => {
+        const items = loadItems();
+        if (items.length === 0) {
+          showToast('저장된 단축 링크가 아직 없어요!');
+          return;
+        }
+        document.getElementById('qrDataInput').value = buildShortUrl(items[0].alias);
+        updateQrCode();
+        showToast(`#${items[0].alias} 링크를 불러왔어요! 🔄`);
+      });
+
+      // 1-Click 테마 프리셋
+      document.querySelectorAll('.theme-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.theme-btn').forEach((b) => {
+            b.classList.remove('border-pastelPink');
+            b.classList.add('border-[#E5DDD7]');
+          });
+          btn.classList.remove('border-[#E5DDD7]');
+          btn.classList.add('border-pastelPink');
+
+          const t = QR_THEMES[btn.dataset.theme];
+          if (!t) return;
+          document.getElementById('qrDotColor').value = t.dot;
+          document.getElementById('qrEyeColor').value = t.eye;
+          document.getElementById('qrBgColor').value = t.bg;
+          document.getElementById('qrGradientColor').value = t.grad;
+          qrState.accentColor = t.accent;
+          updateQrCode();
+        });
+      });
+
+      // QR 실시간 입력 바인딩
+      [
+        'qrDataInput', 'qrDotColor', 'qrEyeColor', 'qrBgColor',
+        'qrGradientColor', 'dotStyleSelect', 'cornerSquareSelect',
+        'cornerDotSelect', 'polaroidToggle', 'frameColorInput', 'captionInput',
+      ].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateQrCode);
+        document.getElementById(id).addEventListener('change', updateQrCode);
+      });
+
+      // 그라데이션 토글
+      document.getElementById('qrUseGradient').addEventListener('change', (e) => {
+        document.getElementById('gradientColorWrap').classList.toggle('hidden', !e.target.checked);
+        updateQrCode();
+      });
+
+      // 이모지 버튼
+      document.querySelectorAll('.emoji-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.emoji-btn').forEach((b) => {
+            b.classList.remove('border-pastelPink', 'bg-[#FFF5F7]');
+            b.classList.add('border-[#E5DDD7]', 'bg-white');
+          });
+          btn.classList.remove('border-[#E5DDD7]', 'bg-white');
+          btn.classList.add('border-pastelPink', 'bg-[#FFF5F7]');
+
+          qrState.emoji = btn.dataset.emoji;
+          qrState.customImageDataUrl = null;
+          document.getElementById('clearLogoBtn').classList.add('hidden');
+          document.getElementById('uploadedFileName').textContent = '';
+          updateQrCode();
+        });
+      });
+
+      // 커스텀 로고/사진 업로드
+      document.getElementById('customLogoInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          qrState.customImageDataUrl = ev.target.result;
+          document.getElementById('clearLogoBtn').classList.remove('hidden');
+          document.getElementById('uploadedFileName').textContent = file.name;
+          updateQrCode();
+          showToast('나만의 이미지를 QR에 쏙 넣었어요! 🖼️');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('clearLogoBtn').addEventListener('click', () => {
+        qrState.customImageDataUrl = null;
+        document.getElementById('customLogoInput').value = '';
+        document.getElementById('clearLogoBtn').classList.add('hidden');
+        document.getElementById('uploadedFileName').textContent = '';
+        updateQrCode();
+        showToast('업로드 이미지를 지웠어요 🫧');
+      });
+
+      // 다운로드 버튼
+      document.getElementById('downloadQrBtn').addEventListener('click', downloadQrPng);
+    });
+  </script>
+</body>
+</html>
