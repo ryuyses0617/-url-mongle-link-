@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ryuyses0617.github.io/-url-mongle-link-/sitemap.xml
